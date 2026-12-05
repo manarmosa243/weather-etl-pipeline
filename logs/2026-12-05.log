@@ -3,3 +3,85 @@
 2026-12-05 23:25:34,466 - __main__ - INFO - Weather API call successful
 2026-12-05 23:25:34,468 - __main__ - INFO - Saved raw weather JSON to data/bronze\2026-12-05.json
 2026-12-05 23:25:34,468 - __main__ - INFO - Fetch weather job finished successfully
+2026-12-05 23:31:50,805 - config_loader - INFO - Loading configuration from config\config.json
+2026-12-05 23:31:50,806 - config_loader - INFO - Configuration loaded successfully
+2026-12-05 23:31:50,806 - __main__ - INFO - Fetch weather job started for city: Edmonton
+2026-12-05 23:31:50,806 - __main__ - INFO - Starting API call to Open Meteo
+2026-12-05 23:31:50,815 - __main__ - INFO - Request URL: https://api.open-meteo.com/v1/forecast?latitude=53.55&longitude=-113.46&hourly=temperature_2m
+2026-12-05 23:31:51,286 - __main__ - INFO - Weather API call successful
+2026-12-05 23:31:51,290 - __main__ - INFO - Saved raw weather JSON to data/bronze\2026-12-05.json
+2026-12-05 23:31:51,290 - __main__ - INFO - Fetch weather job finished successfully
+2026-12-05 23:31:59,875 - __main__ - INFO - SQL load job started
+2026-12-05 23:31:59,875 - __main__ - INFO - Latest silver file determined: data/silver\clean_2026-12-05.csv
+2026-12-05 23:31:59,875 - __main__ - INFO - Creating SQLite connection to database/weather.db
+2026-12-05 23:31:59,877 - __main__ - INFO - Ensured weather table exists in database with run_date column
+2026-12-05 23:31:59,877 - __main__ - INFO - Loading data from CSV into SQLite: data/silver\clean_2026-12-05.csv
+2026-12-05 23:31:59,888 - __main__ - ERROR - Failed to write dataframe to SQL
+Traceback (most recent call last):
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2671, in _execute_insert
+    conn.executemany(self.insert_statement(num_rows=1), data_list)
+sqlite3.OperationalError: table weather has no column named run_date
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\depi\grad_project\weather-etl-pipeline\src\transform_weather.py", line 71, in load_csv_to_sql
+    df.to_sql("weather", conn, if_exists="append", index=False)
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\core\generic.py", line 3074, in to_sql
+    return sql.to_sql(
+           ^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 891, in to_sql
+    return pandas_sql.to_sql(
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2996, in to_sql
+    return table.insert(chunksize, method)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 1172, in insert
+    num_inserted = exec_insert(conn, keys, chunk_iter)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2673, in _execute_insert
+    raise DatabaseError("Execution failed") from exc
+pandas.errors.DatabaseError: Execution failed
+2026-12-05 23:31:59,893 - __main__ - ERROR - SQL load job failed with exception: Execution failed
+Traceback (most recent call last):
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2671, in _execute_insert
+    conn.executemany(self.insert_statement(num_rows=1), data_list)
+sqlite3.OperationalError: table weather has no column named run_date
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\depi\grad_project\weather-etl-pipeline\src\transform_weather.py", line 121, in main
+    rows_inserted = load_csv_to_sql(conn, csv_path)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\src\transform_weather.py", line 71, in load_csv_to_sql
+    df.to_sql("weather", conn, if_exists="append", index=False)
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\core\generic.py", line 3074, in to_sql
+    return sql.to_sql(
+           ^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 891, in to_sql
+    return pandas_sql.to_sql(
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2996, in to_sql
+    return table.insert(chunksize, method)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 1172, in insert
+    num_inserted = exec_insert(conn, keys, chunk_iter)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\depi\grad_project\weather-etl-pipeline\.venv\Lib\site-packages\pandas\io\sql.py", line 2673, in _execute_insert
+    raise DatabaseError("Execution failed") from exc
+pandas.errors.DatabaseError: Execution failed
+2026-12-05 23:31:59,894 - __main__ - INFO - SQLite connection closed
+2026-12-05 23:32:08,428 - config_loader - INFO - Loading configuration from config\config.json
+2026-12-05 23:32:08,428 - config_loader - INFO - Configuration loaded successfully
+2026-12-05 23:32:08,428 - __main__ - INFO - SQL load job started
+2026-12-05 23:32:08,429 - __main__ - INFO - Latest silver file determined: data/silver\clean_2026-12-05.csv
+2026-12-05 23:32:08,429 - __main__ - INFO - Creating SQLite connection to database/weather.db
+2026-12-05 23:32:08,439 - __main__ - INFO - run_date column missing. Adding it now...
+2026-12-05 23:32:08,446 - __main__ - INFO - Added run_date column to weather table
+2026-12-05 23:32:08,447 - __main__ - INFO - Loading data from CSV into SQLite: data/silver\clean_2026-12-05.csv
+2026-12-05 23:32:08,462 - __main__ - INFO - Successfully loaded 168 rows from data/silver\clean_2026-12-05.csv into weather table (run_date = 2026-12-05)
+2026-12-05 23:32:08,463 - __main__ - INFO - Rows in weather table: 336
+2026-12-05 23:32:08,464 - __main__ - INFO - Last 5 records retrieved from weather table
+2026-12-05 23:32:08,464 - __main__ - INFO - SQL load job finished successfully. Rows inserted in last run: 168
+2026-12-05 23:32:08,464 - __main__ - INFO - SQLite connection closed
