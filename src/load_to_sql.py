@@ -1,14 +1,16 @@
 import sqlite3
+
 import pandas as pd
 import os
-from datetime import datetime
 
 from logger import get_logger
-
-DB_PATH = "database/weather.db"
-SILVER_DIR = "data/silver"
-
+from config_loader import load_config
 logger = get_logger(__name__)
+config = load_config()
+paths_cfg = config["paths"]
+DB_PATH = paths_cfg["database_path"]
+SILVER_DIR = paths_cfg["silver_dir"]
+
 
 def get_latest_silver_file():
     """Return the most recent CSV file from the silver folder."""
