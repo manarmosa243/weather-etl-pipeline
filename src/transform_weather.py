@@ -1,87 +1,147 @@
-import json
+import sqlite3
+import pandas as pd
 import os
 from datetime import datetime
 
-def get_latest_bronze_file(bronze_folder="data/bronze"):
-    """
-    Finds the most recent JSON file in the bronze folder.
-    """
-    if not os.path.exists(bronze_folder):
-        raise FileNotFoundError(f"Bronze folder not found: {bronze_folder}")
-    files = [
-        f for f in os.listdir(bronze_folder)
-        if f.endswith(".json")
-    ]
+from logger import get_logger
+
+DB_PATH = "database/weather.db"
+SILVER_DIR = "data/silver"
+
+logger = get_logger(__name__)
+
+def get_latest_silver_file():
+    """Return the most recent CSV file from the silver folder."""
+    if not os.path.exists(SILVER_DIR):
+        logger.error("Silver directory does not exist: %s", SILVER_DIR)
+        raise FileNotFoundError(f"No silver directory found: {SILVER_DIR}")
+
+    files = [f for f in os.listdir(SILVER_DIR) if f.endswith(".csv")]
     if not files:
-        raise FileNotFoundError("No JSON files found in bronze layer.")
-    # Sort files by name; if you used date-based names this works well
+        logger.warning("No CSV files found in silver directory: %s", SILVER_DIR)
+        raise FileNotFoundError("No CSV files found in data/silver. Run your cleaning step first.")
+
     files.sort()
-    latest_file = files[-1]
-    return os.path.join(bronze_folder, latest_file)
+    latest = files[-1]
+    latest_path = os.path.join(SILVER_DIR, latest)
+    logger.info("Latest silver file determined: %s", latest_path)
+    return latest_path
 
-def load_bronze_json(filepath):
-    """
-    Loads JSON data from the given bronze file path.
-    """
-    with open(filepath, "r") as f:
-        data = json.load(f)
-    return data
 
-def clean_weather(raw_json, city_name="Edmonton"):
+def create_connection(db_path=DB_PATH):
+    os.makedirs(os.path.dirname(db_path) or "database", exist_ok=True)
+    logger.info("Creating SQLite connection to %s", db_path)
+    conn = sqlite3.connect(db_path)
+    return conn
+
+
+def create_table(conn):
+    create_sql = """
+    CREATE TABLE IF NOT EXISTS weather (
+        timestamp TEXT,
+        temp REAL,
+        city TEXT,
+        run_date TEXT
+    );
     """
-    Transforms raw Open-Meteo JSON into a list of rows:
-    [
-      {"timestamp": "...", "temp": 1.2, "city": "Edmonton"},
-      ...
-    ]
-    """
-    hourly = raw_json.get("hourly", {})
-    times = hourly.get("time", [])
-    temps = hourly.get("temperature_2m", [])
-    if not times or not temps:
-        raise ValueError("Missing 'time' or 'temperature_2m' in JSON.")
-    if len(times) != len(temps):
-        raise ValueError("Length mismatch between time and temperature lists.")
-    rows = []
-    for t, temp in zip(times, temps):
-        rows.append(
-            {
-                "timestamp": t,
-                "temp": temp,
-                "city": city_name
-            }
+    cursor = conn.cursor()
+    cursor.execute(create_sql)
+    conn.commit()
+    logger.info("Ensured weather table exists in database with run_date column")
+
+
+def load_csv_to_sql(conn, csv_path):
+    logger.info("Loading data from CSV into SQLite: %s", csv_path)
+
+    try:
+        df = pd.read_csv(csv_path)
+    except Exception as e:
+        logger.exception("Failed to read CSV %s", csv_path)
+        raise
+
+    if df.empty:
+        logger.warning("CSV file is empty: %s", csv_path)
+        return 0
+
+    # Extract run_date from filename (clean_2025-01-23.csv)
+    run_date_from_filename = os.path.basename(csv_path).replace("clean_", "").replace(".csv", "")
+    df["run_date"] = run_date_from_filename  # Add run_date into the dataframe
+
+    try:
+        df.to_sql("weather", conn, if_exists="append", index=False)
+        rows_loaded = len(df)
+        logger.info(
+            "Successfully loaded %d rows from %s into weather table (run_date = %s)",
+            rows_loaded,
+            csv_path,
+            run_date_from_filename
         )
-    return rows
+        return rows_loaded
 
-def save_to_silver(rows, silver_folder="data/silver"):
-    """
-    Saves the cleaned rows to a CSV file in the silver layer.
-    File name example: data/silver/clean_2025-01-22.csv
-    """
-    os.makedirs(silver_folder, exist_ok=True)
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    filename = f"clean_{today_str}.csv"
-    filepath = os.path.join(silver_folder, filename)
-    # We will use the built-in csv module to keep it very "Python basics"
-    import csv
-    fieldnames = ["timestamp", "temp", "city"]
-    with open(filepath, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"[OK] Cleaned data saved {filepath}")
+    except Exception:
+        logger.exception("Failed to write dataframe to SQL")
+        raise
+
+
+def quick_check(conn):
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COUNT(*) FROM weather;")
+        count = cursor.fetchone()[0]
+        logger.info("Rows in weather table: %d", count)
+
+        cursor.execute("""
+            SELECT timestamp, temp, city, run_date
+            FROM weather
+            ORDER BY timestamp DESC
+            LIMIT 5;
+        """)
+        rows = cursor.fetchall()
+        logger.info("Last 5 records retrieved from weather table")
+        return count, rows
+    except Exception:
+        logger.exception("Quick check query failed")
+        return None, []
+
 
 def main():
-    print("Loading latest bronze file...")
-    bronze_path = get_latest_bronze_file()
-    print(f"Using bronze file: {bronze_path}")
-    raw_json = load_bronze_json(bronze_path)
-    print("Cleaning weather data into tabular format...")
-    rows = clean_weather(raw_json, city_name="Edmonton")
-    print(f"Total rows: {len(rows)}")
-    print("Saving to silver layer as CSV...")
-    save_to_silver(rows)
-    print("Silver layer updated successfully.")
+    logger.info("SQL load job started")
+
+    try:
+        csv_path = get_latest_silver_file()
+    except FileNotFoundError as e:
+        logger.error("Aborting SQL load job: %s", e)
+        return
+
+    conn = None
+    try:
+        conn = create_connection()
+        create_table(conn)
+
+        rows_inserted = load_csv_to_sql(conn, csv_path)
+        count, preview = quick_check(conn)
+
+        logger.info(
+            "SQL load job finished successfully. Rows inserted in last run: %s",
+            rows_inserted
+        )
+
+        print(f"Loaded {rows_inserted} rows from {csv_path}")
+        print(f"Total rows in weather table: {count}")
+
+        if preview:
+            print("\nLast 5 records:")
+            for r in preview:
+                print(r)
+
+    except Exception as e:
+        logger.exception("SQL load job failed with exception: %s", e)
+
+    finally:
+        if conn:
+            conn.close()
+            logger.info("SQLite connection closed")
+
 
 if __name__ == "__main__":
     main()

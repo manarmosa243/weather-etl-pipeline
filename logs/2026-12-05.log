@@ -1,0 +1,5 @@
+2026-12-05 23:25:33,998 - __main__ - INFO - Fetch weather job started
+2026-12-05 23:25:33,998 - __main__ - INFO - Starting API call to Open-Meteo
+2026-12-05 23:25:34,466 - __main__ - INFO - Weather API call successful
+2026-12-05 23:25:34,468 - __main__ - INFO - Saved raw weather JSON to data/bronze\2026-12-05.json
+2026-12-05 23:25:34,468 - __main__ - INFO - Fetch weather job finished successfully
