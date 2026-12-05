@@ -1,4 +1,4 @@
-import os --helps you create folders and navigate the file system.
+import os # helps you create folders and navigate the file system.
 from datetime import datetime
 
 def create_folders():
@@ -13,7 +13,7 @@ def create_folders():
         "src",
         "database"
     ]
-for folder in folders:
+    for folder in folders:
         os.makedirs(folder, exist_ok=True)
         print(f"[OK] Folder ready: {folder}")
 def show_structure():
